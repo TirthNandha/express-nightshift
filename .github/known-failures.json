@@ -1,0 +1,10 @@
+{
+  "tests": 1150,
+  "pending": 0,
+  "failures": [
+    "express.json() with strict option when true should include correct message in stack trace",
+    "express.json() with strict option when true should not parse primitives",
+    "express.json() with strict option when true should not parse primitives with leading whitespaces",
+    "express.json() with strict option when undefined should 400 on primitives"
+  ]
+}
