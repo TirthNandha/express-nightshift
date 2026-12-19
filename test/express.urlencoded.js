@@ -180,7 +180,7 @@ describe('express.urlencoded()', function () {
       it('should parse deep object', function (done) {
         var str = 'foo'
 
-        for (var i = 0; i < 500; i++) {
+        for (var i = 0; i < 32; i++) {
           str += '[p]'
         }
 
@@ -198,10 +198,97 @@ describe('express.urlencoded()', function () {
             var depth = 0
             var ref = obj.foo
             while ((ref = ref.p)) { depth++ }
-            assert.strictEqual(depth, 500)
+            assert.strictEqual(depth, 32)
           })
           .expect(200, done)
       })
+
+      it('should 400 when exceeding default depth', function (done) {
+        var str = 'foo'
+
+        for (var i = 0; i < 33; i++) {
+          str += '[p]'
+        }
+
+        str += '=bar'
+
+        request(this.app)
+          .post('/')
+          .set('Content-Type', 'application/x-www-form-urlencoded')
+          .send(str)
+          .expect(400, 'The input exceeded the depth', done)
+      })
+
+      it('should error with type = "querystring.parse.rangeError" when exceeding default depth', function (done) {
+        var str = 'foo'
+
+        for (var i = 0; i < 33; i++) {
+          str += '[p]'
+        }
+
+        str += '=bar'
+
+        request(this.app)
+          .post('/')
+          .set('Content-Type', 'application/x-www-form-urlencoded')
+          .set('X-Error-Property', 'type')
+          .send(str)
+          .expect(400, 'querystring.parse.rangeError', done)
+      })
+    })
+  })
+
+  describe('with depth option', function () {
+    it('should reject negative number', function () {
+      assert.throws(createApp.bind(null, { extended: true, depth: -1 }),
+        /TypeError: option depth must be a zero or a positive number/)
+    })
+
+    it('should reject string', function () {
+      assert.throws(createApp.bind(null, { extended: true, depth: 'beep' }),
+        /TypeError: option depth must be a zero or a positive number/)
+    })
+
+    it('should parse deep object up to configured depth', function (done) {
+      var str = 'foo'
+
+      for (var i = 0; i < 500; i++) {
+        str += '[p]'
+      }
+
+      str += '=bar'
+
+      request(createApp({ extended: true, depth: 500 }))
+        .post('/')
+        .set('Content-Type', 'application/x-www-form-urlencoded')
+        .send(str)
+        .expect(function (res) {
+          var obj = JSON.parse(res.text)
+          assert.strictEqual(Object.keys(obj).length, 1)
+          assert.strictEqual(typeof obj.foo, 'object')
+
+          var depth = 0
+          var ref = obj.foo
+          while ((ref = ref.p)) { depth++ }
+          assert.strictEqual(depth, 500)
+        })
+        .expect(200, done)
+    })
+
+    it('should 400 when over configured depth', function (done) {
+      var str = 'foo'
+
+      for (var i = 0; i < 6; i++) {
+        str += '[p]'
+      }
+
+      str += '=bar'
+
+      request(createApp({ extended: true, depth: 5 }))
+        .post('/')
+        .set('Content-Type', 'application/x-www-form-urlencoded')
+        .send(str)
+        .expect(400, 'The input exceeded the depth', done)
     })
   })
 
