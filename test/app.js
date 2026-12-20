@@ -2,6 +2,7 @@
 var assert = require('assert')
 var express = require('..')
 var request = require('supertest')
+var utils = require('./support/utils')
 
 describe('app', function(){
   it('should inherit from event emitter', function(done){
@@ -19,6 +20,55 @@ describe('app', function(){
     request(express())
     .get('/')
     .expect(404, done);
+  })
+
+  it('should preserve Content-Range on 416 errors', function(done){
+    var app = express();
+
+    app.use(function(req, res, next){
+      var err = new Error('Range Not Satisfiable');
+      err.statusCode = 416;
+      err.headers = { 'X-Range-Error': '1' };
+      res.setHeader('Content-Range', 'bytes */9');
+      next(err);
+    });
+
+    request(app)
+    .get('/')
+    .expect('Content-Range', 'bytes */9')
+    .expect('X-Range-Error', '1')
+    .expect(416, done);
+  })
+
+  it('should respect Content-Range from 416 error headers', function(done){
+    var app = express();
+
+    app.use(function(req, res, next){
+      var err = new Error('Range Not Satisfiable');
+      err.status = 416;
+      err.headers = { 'content-range': 'bytes */42' };
+      res.setHeader('Content-Range', 'bytes */9');
+      next(err);
+    });
+
+    request(app)
+    .get('/')
+    .expect('Content-Range', 'bytes */42')
+    .expect(416, done);
+  })
+
+  it('should remove Content-Range on non-416 errors', function(done){
+    var app = express();
+
+    app.use(function(req, res, next){
+      res.setHeader('Content-Range', 'bytes 0-3/9');
+      next(new Error('boom'));
+    });
+
+    request(app)
+    .get('/')
+    .expect(utils.shouldNotHaveHeader('Content-Range'))
+    .expect(500, done);
   })
 })
 
